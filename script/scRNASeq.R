@@ -11,9 +11,11 @@ gc() # free up memory and report memory usage
 # Loading relevant packages
 library(Seurat)
 library(tidyverse)
+library(Matrix)
+library(plyr)
 
 # set input path
-path <- "C:/single-cell-RNASeq" 
+path <- "C:/single-cell-RNASeq/single-cell-RNASeq-analysis/script"
 setwd(path)
 
 # creating a folder for figures
@@ -44,7 +46,6 @@ nsiim_seu <- CreateSeuratObject(counts = cts, project = 'NSIIM', min.cells = 3, 
 # the above step converts the count matrix to Seurat object
 # The above step enables specifying of counts, project name, and selection of min cells and min features to be considered
 
-str(nsiim_seu)
 
 ##====================================================================================================================================
 
@@ -57,7 +58,8 @@ str(nsiim_seu)
 
 ## percent mt ## Calculating the percentage of mitochondrial genes for each cell
 
-nsiim_seu[['percent_mt']] <- PercentageFeatureSet(nsiim_seu, pattern = '^MT-') #'MT' in humans and 'mt' in mouse
+nsiim_seu[['percent_mt']] <- PercentageFeatureSet(nsiim_seu, pattern = '^MT-')#'MT' in humans and 'mt' in mouse
+
 View(nsiim_seu@meta.data) 
 
 #Low nFeatureRNA for a cell indicates that it may be dead or an empty droplet
@@ -169,11 +171,82 @@ markers <- FindAllMarkers(
 )
 head(markers)
 
+#12. Display top 10 marker genes for each cluster
+
+
+markers %>%
+  group_by(cluster) %>%
+  slice_max(order_by = avg_log2FC, n = 10) %>%
+  select(cluster, gene, avg_log2FC, pct.1, pct.2)
+
 # Saving output file
 write.csv(markers,
           "cluster_markers.csv",
           row.names = FALSE)
 
+# Plotting a dotplot for quickly see which cluster is tumor cluster
+DotPlot(nsiim_seu, features = c("EGFR", "NES", "SOX2", "OLIG2", "CD3D")) + RotatedAxis()
+
+# Filter out cluster 0 (T-cell intruders) to isolate the tumor ecosystem
+nsiim_tumor_ecosystem <- subset(nsiim_seu, idents = "0", invert = TRUE)
+
+# Define literature-backed GBM state gene lists
+gbm_gene_lists <- list(
+  Proneural = c("PDGFRA", "TP53", "OLIG2", "MKI67","B4GALT3"),
+  Neural = c("NEFL", "GABRA1", "SLC12A5", "SYT1"),
+  Mesenchymal = c("NF1", "PTEN", "AKT1", "MET", "TRADD", "MGMT", "CHI3L1", "GBP2", "STAT3"),
+  Classical = c("EGFR", "NES", "VIM")
+)
+nsiim_tumor_ecosystem <- AddModuleScore (nsiim_tumor_ecosystem, 
+                                         features = gbm_gene_lists,
+                                         name = "GBM_Program")
+
+# Clean up score column names
+score_old_cols <- c("GBM_Program1", "GBM_Program2", "GBM_Program3", "GBM_Program4")
+score_new_cols <- c("Score_Proneural", "Score_Neural", "Score_Mesenchymal", "Score_Classical")
+
+colnames(nsiim_tumor_ecosystem@meta.data)[match(
+  c("GBM_Program1", "GBM_Program2", "GBM_Program3", "GBM_Program4"), 
+  colnames(nsiim_tumor_ecosystem@meta.data)
+)] <- score_new_cols
+
+# Assign dominant state per cell
+score_matrix <- nsiim_tumor_ecosystem@meta.data[, score_new_cols]
+nsiim_tumor_ecosystem$GBM_State <- colnames(score_matrix)[max.col(score_matrix, ties.method = "first")]
+state_names <- c("Proneural", "Neural", "Mesenchymal", "Classical")
+nsiim_tumor_ecosystem$GBM_State <- mapvalues(nsiim_tumor_ecosystem$GBM_State, from = score_new_cols, to = state_names)
+
+# Print out exact counts and proportions for verification
+state_counts <- table(nsiim_tumor_ecosystem$GBM_State)
+print("---Exact Cell Counts per GBM State---")
+print(state_counts)
+
+state_proportions <- prop.table(state_counts)*100
+print("---State Proportions (%)---")
+print(round(state_proportions, 2))
+
+# 5. Visualize how these states map across your UMAP clusters
+FeaturePlot(nsiim_tumor_ecosystem, 
+            features = c("Score_Proneural", "Score_Neural", "Score_Mesenchymal", "Score_Classical"), 
+            ncol = 2, 
+            pt.size = 0.4)
+
 #11. Saving the data
 
 saveRDS(nsiim_seu, file = "nsiim_seu.RDS")
+saveRDS(nsiim_tumor_ecosystem, file = "nsiim_tumor ecosystem.RDS")
+
+
+#13. Extracting log-normalized matrix
+hvg_matrix <- GetAssayData(nsiim_tumor_ecosystem, layer = "data")[VariableFeatures(nsiim_tumor_ecosystem), ]
+
+
+
+#14. Save matrix and metadata
+writeMM(hvg_matrix, file = "hvg_matrix_tumor.mtx")
+write.csv(rownames(hvg_matrix), "hvg_genes_tumor.csv", row.names = FALSE)
+write.csv(colnames(hvg_matrix), "cell_ids_tumor.csv", row.names = FALSE)
+write.csv(nsiim_tumor_ecosystem@meta.data, "metadata.csv")
+
+cat("Pipeline completed successfully! Full sc-RNAseq object retained and tumor ecosystem scored.\n")
+
