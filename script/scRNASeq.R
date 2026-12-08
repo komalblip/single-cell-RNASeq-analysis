@@ -20,6 +20,7 @@ setwd(path)
 
 # creating a folder for figures
 dir.create("figures", showWarnings = FALSE)
+dir.create("figures/tumor", recursive = TRUE, showWarnings = FALSE)
 
 list.files(path) #Check whether the file containing the dataset is displayed
 set.seed(42)
@@ -67,13 +68,14 @@ View(nsiim_seu@meta.data)
 
 ## Visualizing the QC matrix
 
-qc_plot <- VlnPlot(nsiim_seu, features = c("nCount_RNA", "nFeature_RNA", "percent_mt"), ncol = 3) #Visualize different metadata metrics
+qc_violin <- VlnPlot(nsiim_seu, features = c("nCount_RNA", "nFeature_RNA", "percent_mt"), ncol = 3) #Visualize different metadata metrics
 
-qc_plot
+qc_violin
 
 # Visualizing the regression line to see whether there is a linear relationship between metrics
 scatter_plotqc <- FeatureScatter(nsiim_seu, feature1 = "nCount_RNA", feature2 = "nFeature_RNA") +
-  geom_smooth(method = 'lm')
+  geom_smooth(method = 'lm') + theme(panel.background = element_rect(fill = "white", color = NA),
+                                     plot.background = element_rect(fill = "white", color = NA))
 
 scatter_plotqc
 
@@ -129,7 +131,8 @@ dim_plotpca
 
 ## Determine dimensionality of data
 
-elbow_dimplot <- ElbowPlot(nsiim_seu)
+elbow_dimplot <- ElbowPlot(nsiim_seu) + theme(panel.background = element_rect(fill = "white", color = NA),
+                                              plot.background = element_rect(fill = "white", color = NA))
 elbow_dimplot
 
 
@@ -185,7 +188,8 @@ write.csv(markers,
           row.names = FALSE)
 
 # Plotting a dotplot for quickly see which cluster is tumor cluster
-DotPlot(nsiim_seu, features = c("EGFR", "NES", "SOX2", "OLIG2", "CD3D")) + RotatedAxis()
+dot_plot_tumorverif <- DotPlot(nsiim_seu, features = c("EGFR", "NES", "SOX2", "OLIG2", "CD3D")) + RotatedAxis() + theme(panel.background = element_rect(fill = "white", color = NA),
+                                                                                                                        plot.background = element_rect(fill = "white", color = NA))
 
 # Filter out cluster 0 (T-cell intruders) to isolate the tumor ecosystem
 nsiim_tumor_ecosystem <- subset(nsiim_seu, idents = "0", invert = TRUE)
@@ -226,7 +230,7 @@ print("---State Proportions (%)---")
 print(round(state_proportions, 2))
 
 # 5. Visualize how these states map across your UMAP clusters
-FeaturePlot(nsiim_tumor_ecosystem, 
+tumor_features <- FeaturePlot(nsiim_tumor_ecosystem, 
             features = c("Score_Proneural", "Score_Neural", "Score_Mesenchymal", "Score_Classical"), 
             ncol = 2, 
             pt.size = 0.4)
@@ -240,7 +244,19 @@ saveRDS(nsiim_tumor_ecosystem, file = "nsiim_tumor ecosystem.RDS")
 #13. Extracting log-normalized matrix
 hvg_matrix <- GetAssayData(nsiim_tumor_ecosystem, layer = "data")[VariableFeatures(nsiim_tumor_ecosystem), ]
 
-
+#14. Save main figures in figures/
+ggsave("figures/qc_violin.png", plot = qc_violin, width = 10, height = 5, dpi = 300)
+ggsave("figures/qc_scatter.png", plot = scatter_plotqc, width = 10, height = 5, dpi = 300)
+png("figures/pca_heatmap.png", width = 8, height = 8, units = "in", res = 300)
+DimHeatmap(nsiim_seu, dims = 1, cells = 500, balanced = TRUE)
+dev.off()
+ggsave("figures/pca_dimplot.png", plot = dim_plotpca, width = 10, height = 5, dpi = 300)
+ggsave("figures/elbow_plot.png", plot = elbow_dimplot, width = 10, height = 5, dpi = 300)
+ggsave("figures/cluster_plot.png", plot = Cluster_plot, width = 10, height = 5, dpi = 300)
+ggsave("figures/umap_plot.png", plot = umap_plot, width = 10, height = 5, dpi = 300)
+#15. Save tumor figures in figures/tumor
+ggsave("figures/tumor/dotplot_tumor.png", plot = dot_plot_tumorverif, width = 10, height = 5, dpi = 300)
+ggsave("figures/tumor/featureplot_tumor.png", plot = tumor_features, width = 10, height = 5, dpi = 300)
 
 #14. Save matrix and metadata
 writeMM(hvg_matrix, file = "hvg_matrix_tumor.mtx")
