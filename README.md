@@ -46,9 +46,10 @@ What distinct malignant cell states and tumor microenvironment subpopulations ex
 single-cell-RNASeq-analysis/
 ├── data/                 # Raw/processed count matrices and metadata
 ├── scripts/
-│   └── seurat_analysis.R # Main R analysis script (rename to match your file)
+│   └── scRNASeq.R # Main R analysis script 
 ├── results/              # Cluster marker tables and module score exports
-├── plots/                # QC plots, UMAP embeddings, marker plots, and module score visuals
+├── figures/              # QC plots, UMAP embeddings, marker plots, and module score visuals
+      └── figures/tumor           
 └── README.md
 
 
