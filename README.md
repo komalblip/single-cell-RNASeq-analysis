@@ -27,7 +27,6 @@ What distinct malignant cell states and tumor microenvironment subpopulations ex
 
 ## Key Results
 
-> Update image paths below to match your exact filenames in plots/.
 
 ### 1. Quality Control & Cellular Clustering (UMAP)
 ![QC Violin Plot](figures/qc_violin.png)
@@ -35,8 +34,8 @@ What distinct malignant cell states and tumor microenvironment subpopulations ex
 * *Takeaway:* Post-QC cells resolved into transcriptionally distinct clusters on UMAP, separating malignant tumor populations from surrounding microenvironment compartments.
 
 ### 2. Cluster Markers & Transcriptional State Scoring
-![Marker DotPlot](figures/dotplot_tumor.png)
-![Module Score FeaturePlot](figures/featureplot_tumor.png)
+![Marker DotPlot](figures/tumor/dotplot_tumor.png)
+![Module Score FeaturePlot](figures/tumor/featureplot_tumor.png)
 * *Takeaway:* Differential marker profiling and AddModuleScore highlighted distinct lineage and transcriptional states across GBM subpopulations.
 
 ---
